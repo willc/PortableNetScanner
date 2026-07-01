@@ -80,6 +80,18 @@ def _detect_subnet_macos():
 def run_scan(subnet):
     cmd = ["nmap", "-sn", "-oX", "-", subnet]
     result = subprocess.run(cmd, capture_output=True, text=True, timeout=NMAP_TIMEOUT)
+
+    if result.returncode != 0 and "Failed to open device" in result.stderr:
+        # Known macOS/Homebrew nmap quirk: raw Ethernet-frame injection (dnet)
+        # can't open the interface even as root, often due to a VPN/content-
+        # filter network extension holding the packet-capture layer. Falling
+        # back to raw-IP pings avoids that layer entirely, at the cost of
+        # MAC/vendor info (which comes from ARP replies).
+        log("nmap couldn't open the network device for ARP scanning (common on macOS with a")
+        log("VPN or security extension running). Retrying with --send-ip (no MAC/vendor data)...")
+        cmd = ["nmap", "-sn", "--send-ip", "-oX", "-", subnet]
+        result = subprocess.run(cmd, capture_output=True, text=True, timeout=NMAP_TIMEOUT)
+
     if result.returncode != 0:
         raise RuntimeError(f"nmap failed ({result.returncode}): {result.stderr.strip()}")
     return ET.fromstring(result.stdout)

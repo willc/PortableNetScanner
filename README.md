@@ -2,10 +2,11 @@
 
 A single-file, no-install network scanner for your laptop. Point it at
 whatever Wi-Fi or Ethernet network you're currently on, and it scans with
-`nmap`, serves a live dashboard on `localhost`, and opens it in your
-browser automatically. Rescans on a timer so you can leave it running
-while you work — e.g. on a coffee-shop network you're poking at, or
-troubleshooting a client's LAN on-site.
+`arp-scan` (falling back to `nmap` automatically if that's not installed),
+serves a live dashboard on `localhost`, and opens it in your browser
+automatically. Rescans on a timer so you can leave it running while you
+work — e.g. on a coffee-shop network you're poking at, or troubleshooting
+a client's LAN on-site.
 
 This is the portable sibling of [HomeNetScanner](https://github.com/willc/HomeNetScanner),
 which does the same thing but lives permanently on a Raspberry Pi/Pi-hole.
@@ -16,6 +17,9 @@ which does the same thing but lives permanently on a Raspberry Pi/Pi-hole.
 
 - Zero install — one Python file, standard library only
 - Works on macOS and Linux (auto-detects the active subnet on both)
+- Prefers `arp-scan` for host discovery, falls back to `nmap -sn`
+  automatically if `arp-scan` isn't installed or fails (e.g. no `sudo`).
+  Hostnames come from the script's own parallel reverse-DNS lookups
 - Serves the dashboard on `http://127.0.0.1:<port>` and opens it for you
 - Tracks devices across rescans in local state, so a "Tracked Offline"
   list shows what dropped off since you started
@@ -32,11 +36,14 @@ which does the same thing but lives permanently on a Raspberry Pi/Pi-hole.
 ## Requirements
 
 - macOS or Linux
-- `nmap` installed:
+- `arp-scan` installed (preferred backend):
+  - macOS: `brew install arp-scan`
+  - Debian/Ubuntu: `sudo apt install arp-scan`
+- `nmap` installed as a fallback if `arp-scan` isn't available:
   - macOS: `brew install nmap`
   - Debian/Ubuntu: `sudo apt install nmap`
 - Python 3.7+
-- `sudo` is recommended (not required) — `nmap -sn`'s ARP ping sweep needs
+- `sudo` is recommended (not required) — ARP-based host discovery needs
   raw sockets to report MAC addresses and vendors. Without it, you'll
   still get a scan, just with less detail per device.
 
@@ -67,12 +74,18 @@ Run `python3 netscan.py --help` for the full list.
 
 ## How it works
 
-Same approach as HomeNetScanner: an `nmap -sn` ARP sweep of the detected
-subnet, merged into a small JSON state file keyed by MAC address so a
-device's history survives it changing IP. Devices seen in the latest scan
-are `online`; devices that were seen recently but not in the latest scan
-are kept as `offline` for 7 days (`--retention-days`) before being
-dropped from the list.
+Same approach as HomeNetScanner: an ARP sweep of the detected subnet
+(`arp-scan`, or `nmap -sn` as a fallback), merged into a small JSON state
+file keyed by MAC address so a device's history survives it changing IP.
+Devices seen in the latest scan are `online`; devices that were seen
+recently but not in the latest scan are kept as `offline` for 7 days
+(`--retention-days`) before being dropped from the list.
+
+Devices with a MAC from the IEEE OUI block `00:00:xx` — essentially never
+seen on real modern hardware — are marked `suspicious` and kept out of
+persistent tracking entirely. This catches networks that respond to ARP
+scans with fake, rotating addresses to block device fingerprinting
+(observed on at least one vacation-rental Wi-Fi network in the wild).
 
 ## License
 

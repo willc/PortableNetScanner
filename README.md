@@ -21,6 +21,13 @@ which does the same thing but lives permanently on a Raspberry Pi/Pi-hole.
   list shows what dropped off since you started
 - Everything lives under `~/.portablenetscanner/` by default — nothing
   touches system directories, no root filesystem changes, no cron
+- Flags decoy ARP replies as **suspicious** instead of trusting them. Some
+  hotel/vacation-rental Wi-Fi gear answers ARP requests for every address in
+  the subnet with fake, constantly-rotating MACs to stop guests from
+  fingerprinting other devices — this shows up as implausible results (e.g.
+  the network address itself appearing as a "host", or MACs from an
+  IEEE OUI block that hasn't been used since the early 1980s). Those rows
+  are marked suspicious and excluded from persistent tracking
 
 ## Requirements
 
